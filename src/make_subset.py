@@ -8,13 +8,13 @@ Run once, then delete the 19 GB Hugging Face caches. Afterwards, point
   # or, with no cache, stream shards from the hub (nothing is stored on disk):
   python src/make_subset.py --out data/fma_subset --stream
 
-Needs `torchcodec` (+ FFmpeg) to decode the source audio.
+Needs `soundfile` and `librosa` (pip install librosa pulls in both); no torchcodec/FFmpeg.
 """
 import argparse
 import random
 from collections import Counter, defaultdict
 
-from datasets import Dataset, DatasetDict, Features, Value, load_dataset
+from datasets import Audio, Dataset, DatasetDict, Features, Value, load_dataset
 
 try:  # `Sequence` is an alias of `List` in newer datasets
     from datasets import Sequence as _Seq
@@ -57,7 +57,8 @@ def materialize(ds, idxs, seconds: float, name: str) -> Dataset:
             arr = to_array(ds[i]["audio"], SR, seconds)
         except Exception as e:  # a few FMA mp3s are corrupt
             skipped += 1
-            print(f"  skip row {i}: {type(e).__name__}: {e}")
+            if skipped <= 3:
+                print(f"  skip row {i}: {type(e).__name__}: {e}")
             continue
         rows.append({"audio": {"array": arr, "sampling_rate": SR}, "genre": ds[i]["genre"]})
         if (n + 1) % 50 == 0:
@@ -75,6 +76,7 @@ def main(a):
                          "(HF_DATASETS_OFFLINE=1) or download once without --stream.")
     ds = load_dataset(a.dataset, split="train")
     ds = ensure_single_genre(ds)
+    ds = ds.cast_column("audio", Audio(decode=False))  # raw bytes; we decode with soundfile
     pool_idx, eval_idx = plan(ds["genre"], a.per_genre_pool, a.per_genre_eval, a.seed)
     out = DatasetDict({
         "train": materialize(ds, pool_idx, a.seconds, "train"),

@@ -150,7 +150,14 @@ def to_array(audio: Any, target_sr: int, seconds: float | None):
     """
     import numpy as np
 
-    if isinstance(audio, dict) and "array" in audio:
+    if isinstance(audio, dict) and audio.get("bytes"):
+        # Audio(decode=False) cell: raw file bytes. Decoded with soundfile, so no
+        # torchcodec/FFmpeg is needed (libsndfile reads mp3/wav/flac).
+        import io
+        import soundfile as sf
+        data, sr = sf.read(io.BytesIO(audio["bytes"]), dtype="float32", always_2d=True)
+        arr = data.mean(axis=1)
+    elif isinstance(audio, dict) and "array" in audio:
         arr, sr = np.asarray(audio["array"], dtype=np.float32), audio["sampling_rate"]
     elif hasattr(audio, "get_all_samples"):
         s = audio.get_all_samples()
