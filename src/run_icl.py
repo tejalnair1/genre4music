@@ -12,7 +12,7 @@ from pathlib import Path
 from datasets import load_dataset, load_from_disk
 from tqdm import tqdm
 
-from icl_common import (build_conversation, get_label_names, labels_to_names,
+from icl_common import (build_conversation, ensure_single_genre, get_label_names, labels_to_names,
                         pick_demos, summarize, to_array)
 
 
@@ -27,7 +27,8 @@ def load_splits(path: str, train_split: str, eval_split: str, seed: int = 42, ev
 
 def main(a):
     ds = load_splits(a.data_path, a.train_split, a.eval_split)
-    pool, evalset = ds[a.train_split], ds[a.eval_split]
+    pool = ensure_single_genre(ds[a.train_split])
+    evalset = ensure_single_genre(ds[a.eval_split])
     names = get_label_names(pool)
     pool_labels = labels_to_names(pool["genre"], names)
     if a.max_eval:

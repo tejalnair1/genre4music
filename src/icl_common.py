@@ -12,6 +12,53 @@ QUESTION = "What is the genre of this clip?"
 
 
 # labels
+# The 8 top-level genres of FMA-small.
+TOP_GENRES = ["Electronic", "Experimental", "Folk", "Hip-Hop",
+              "Instrumental", "International", "Pop", "Rock"]
+
+
+def _norm(s: str) -> str:
+    """'Hip-Hop' and 'hiphop' (both exist in FMA's label list) normalize equally."""
+    return "".join(ch for ch in str(s).lower() if ch.isalnum())
+
+
+def ensure_single_genre(ds, top: Sequence[str] = TOP_GENRES, verbose: bool = True):
+    """Return ds with a single-string `genre` column.
+
+    The HF FMA dataset has a multi-label `genres` column (list of ClassLabel ids,
+    164 names incl. sub-genres), not `genre`. We keep only tracks that carry
+    exactly ONE of the top-level genres in `top` and use it as the label.
+    Tracks with none or several are dropped (counts are printed).
+    """
+    cols = ds.column_names
+    if "genre" in cols:
+        return ds
+    if "genres" not in cols:
+        raise KeyError(f"No 'genre' or 'genres' column; columns are {cols}")
+    inner = getattr(ds.features["genres"], "feature", None)
+    id2name = list(inner.names) if hasattr(inner, "names") else None
+    want = {_norm(t): t for t in top}
+
+    keep, labels, none, multi = [], [], 0, 0
+    for i, g in enumerate(ds["genres"]):  # reads only this column, no audio decoding
+        names = [id2name[x] if (id2name and isinstance(x, int)) else str(x) for x in g]
+        hits = {want[_norm(n)] for n in names if _norm(n) in want}
+        if len(hits) == 1:
+            keep.append(i); labels.append(next(iter(hits)))
+        elif hits:
+            multi += 1
+        else:
+            none += 1
+    if not keep:
+        raise ValueError("No track has exactly one top-level genre; check TOP_GENRES vs. the dataset's label names")
+    if verbose:
+        from collections import Counter
+        print(f"genre filter: kept {len(keep)}/{len(ds)} tracks "
+              f"(dropped {none} with no top-level genre, {multi} with several). "
+              f"Counts: {dict(Counter(labels))}")
+    return ds.select(keep).add_column("genre", labels)
+
+
 def get_label_names(ds) -> list[str]:
     """Return genre names. Works for ClassLabel columns and plain string columns."""
     feat = ds.features["genre"]
