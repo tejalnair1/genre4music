@@ -11,11 +11,12 @@ MODEL_ID = "Qwen/Qwen2-Audio-7B-Instruct"
 
 
 class QwenAudioICL:
-    def __init__(self, labels: list[str], model_id: str = MODEL_ID, load_4bit: bool = False):
+    def __init__(self, labels: list[str], model_id: str = MODEL_ID, load_4bit: bool = False,
+                 processor_id: str | None = None):
         from transformers import AutoProcessor, Qwen2AudioForConditionalGeneration
 
         self.labels = labels
-        self.processor = AutoProcessor.from_pretrained(model_id)
+        self.processor = AutoProcessor.from_pretrained(processor_id or model_id)
         kwargs = dict(device_map="auto")
         if load_4bit:
             from transformers import BitsAndBytesConfig

@@ -37,7 +37,7 @@ def main(a):
     print(f"{len(names)} genres: {names}\npool={len(pool)} eval={len(evalset)}")
 
     from icl_qwen import QwenAudioICL
-    model = QwenAudioICL(names, a.model_id, a.load_4bit)
+    model = QwenAudioICL(names, a.model_id, a.load_4bit, a.processor_id)
 
     audio_cache: dict[tuple[str, int], object] = {}
     def clip(split_name, split, i):
@@ -74,6 +74,7 @@ if __name__ == "__main__":
     p.add_argument("--train-split", default="train", help="Split the demonstrations are drawn from")
     p.add_argument("--eval-split", default="eval")
     p.add_argument("--model-id", default="Qwen/Qwen2-Audio-7B-Instruct")
+    p.add_argument("--processor-id", default=None, help="Processor/tokenizer repo if different from --model-id (e.g. Qwen/Qwen2-Audio-7B-Instruct for a community quant)")
     p.add_argument("--shots", type=int, nargs="+", default=[0, 4])
     p.add_argument("--seeds", type=int, nargs="+", default=[0])
     p.add_argument("--strategy", choices=["random", "balanced"], default="balanced")
