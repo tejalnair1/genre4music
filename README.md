@@ -38,7 +38,7 @@ random    yes   8  0.430 ± 0.008   [0.367,0.495]  0.397
 
        python src/make_subset.py --out data/fma_final
 
-2. Run the sweep (resumable: re-run the same command after a crash). Add 16 and 32 to `--shots` only if the prompt fits in memory.
+2. Run the sweep. Add 16 and 32 to `--shots` only if the prompt fits in memory.
    Use `--model-id Sergei6000/Qwen2-Audio-7B-Instruct-Int4 --processor-id Qwen/Qwen2-Audio-7B-Instruct` for the community 4-bit model.
 
        python src/sweep_icl.py --data-path data/fma_final --shots 0 1 2 4 8 --seeds 0 1 2 \
