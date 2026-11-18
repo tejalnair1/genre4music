@@ -8,12 +8,28 @@ Smoke test (needs a GPU; add `--load-4bit` for <16 GB):
 
     python src/run_icl.py --data-path benjamin-paine/free-music-archive-small --shots 0 4 --seeds 0 --max-eval 40 --clip-seconds 10 --out results/smoke.jsonl
 
-    python src/run_icl.py --data-path data/fma_subset --model-id Sergei6000/Qwen2-Audio-7B-Instruct-Int4 --processor-id Qwen/Qwen2-Audio-7B-Instruct --shots 16 32 --seeds 0 --max-eval 40 --clip-seconds 10 --out results/smoke.jsonl
+    python src/run_icl.py --data-path data/fma_subset --model-id Sergei6000/Qwen2-Audio-7B-Instruct-Int4 --processor-id Qwen/Qwen2-Audio-7B-Instruct --shots 0 1 2 4 8 --seeds 0 --max-eval 40 --clip-seconds 10 --out results/smoke.jsonl
 
 ```
-k= 0 seed=0 acc=0.250 macroF1=0.207 tokens=337  (chance=0.125)
-k= 1 seed=0 acc=0.275 macroF1=0.221 tokens=615  (chance=0.125)
-k= 2 seed=0 acc=0.375 macroF1=0.291 tokens=892  (chance=0.125)
-k= 4 seed=0 acc=0.400 macroF1=0.302 tokens=1447  (chance=0.125)
-k= 8 seed=0 acc=0.250 macroF1=0.174 tokens=2557  (chance=0.125)
+strategy  cal   k  acc (mean±std)   95% CI         macroF1 
+balanced  no    0  0.260 ± 0.000   [0.205,0.325]  0.213
+balanced  no    1  0.272 ± 0.010   [0.217,0.328]  0.244
+balanced  no    2  0.275 ± 0.008   [0.225,0.327]  0.242
+balanced  no    4  0.270 ± 0.043   [0.222,0.320]  0.230
+balanced  no    8  0.305 ± 0.018   [0.250,0.365]  0.279
+balanced  yes   0  0.425 ± 0.000   [0.355,0.495]  0.409
+balanced  yes   1  0.400 ± 0.008   [0.335,0.465]  0.377
+balanced  yes   2  0.433 ± 0.002   [0.372,0.498]  0.395
+balanced  yes   4  0.430 ± 0.014   [0.368,0.495]  0.397
+balanced  yes   8  0.432 ± 0.006   [0.368,0.497]  0.399
+random    no    0  0.260 ± 0.000   [0.205,0.325]  0.213
+random    no    1  0.265 ± 0.004   [0.210,0.322]  0.239
+random    no    2  0.260 ± 0.020   [0.215,0.308]  0.228
+random    no    4  0.287 ± 0.027   [0.237,0.340]  0.272
+random    no    8  0.260 ± 0.015   [0.212,0.313]  0.231
+random    yes   0  0.425 ± 0.000   [0.355,0.495]  0.409
+random    yes   1  0.402 ± 0.005   [0.335,0.468]  0.381
+random    yes   2  0.422 ± 0.006   [0.360,0.487]  0.388
+random    yes   4  0.450 ± 0.007   [0.388,0.517]  0.427
+random    yes   8  0.430 ± 0.008   [0.367,0.495]  0.397
 ```
