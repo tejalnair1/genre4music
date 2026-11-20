@@ -61,4 +61,3 @@ Folk	0.32 → 0.13 (−0.19)	0.32 → 0.09 (−0.23)
 
        python src/analyze_sweep.py --in results/sweep_main
 
-Tests (no GPU or model needed): `python -m unittest discover -s tests`
