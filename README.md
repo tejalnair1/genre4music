@@ -33,6 +33,18 @@ random    yes   2  0.422 ± 0.006   [0.360,0.487]  0.388
 random    yes   4  0.450 ± 0.007   [0.388,0.517]  0.427
 random    yes   8  0.430 ± 0.008   [0.367,0.495]  0.397
 ```
+```
+Genre	Balanced	Random
+Electronic	0.48 → 0.65 (+0.17)	0.48 → 0.63 (+0.15)
+International	0.36 → 0.51 (+0.15)	0.36 → 0.57 (+0.21)
+Hip-Hop	0.72 → 0.77 (+0.05)	0.72 → 0.79 (+0.07)
+Rock	0.76 → 0.79 (+0.03)	0.76 → 0.76 (0)
+Experimental	0.16 → 0.13	0.16 → 0.13
+Pop	0.32 → 0.31	0.32 → 0.25
+Instrumental	0.28 → 0.16 (−0.12)	0.28 → 0.21 (−0.07)
+Folk	0.32 → 0.13 (−0.19)	0.32 → 0.09 (−0.23)
+```
+
 ## Final experiments (rpmon dataset, sweep, analysis)
 1. Build the final demonstration pool and eval set (40 / 25 clips per genre, 10 s crops; needs `librosa`):
 
