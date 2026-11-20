@@ -74,11 +74,15 @@ def holm(ps):
 def paired_deltas(cell, names, base_k=0, n_boot=2000, seed=0):
     """Paired bootstrap of recall(k) - recall(base_k), per genre and overall ("ALL").
 
-    cell: {(strategy, calibrated, k): {seed: dict(correct=0/1 array over clips, labels=array)}}.
-    Per clip, correctness is averaged over seeds, then the k and base_k values are differenced on the SAME
-    clips. Clips are resampled within each genre (stratified), using the same resample for every k, and
-    "ALL" is the genre-size-weighted mean. p = two-sided bootstrap p-value of delta = 0; p_holm corrects
-    across the genres within each (strategy, calibrated, k). Resolution is limited by n_boot.
+    Per clip, correctness is averaged over seeds, then the k and base_k values are differenced on the same
+    clips. 
+    
+    Clips resampled within each genre (stratified), using the same resample for every k, and
+    "ALL" is the genre-size-weighted mean. 
+    
+    p = two-sided bootstrap p-value of delta = 0; 
+    
+    p_holm corrects across the genres within each (strategy, calibrated, k).
     """
     rng = np.random.default_rng(seed)
     rows = []
