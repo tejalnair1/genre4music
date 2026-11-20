@@ -54,18 +54,20 @@ def bootstrap_ci(C, n_boot=2000, seed=0):
     rng = np.random.default_rng(seed)
     idx = rng.integers(0, C.shape[1], size=(n_boot, C.shape[1]))
     means = C[:, idx].mean(axis=(0, 2))
+    # 2.5 and 97.5 percentiles of the means give a bootstrap CI for the mean accuracy
     return float(np.percentile(means, 2.5)), float(np.percentile(means, 97.5))
 
 
 def holm(ps):
     """Holm-Bonferroni adjusted p-values, same order as input."""
-    order = np.argsort(ps)
+    # formula adjusted p-values: https://en.wikipedia.org/wiki/Holm%E2%80%93Bonferroni_method
+    order = np.argsort(ps) # order[i] = index of the i-th smallest p-value
     m = len(ps)
     adj = np.empty(m)
     run = 0.0
     for rank, i in enumerate(order):
-        run = max(run, min(1.0, (m - rank) * ps[i]))
-        adj[i] = run
+        run = max(run, min(1.0, (m - rank) * ps[i])) # adjusted p-value for the i-th smallest p-value. 
+        adj[i] = run # adjusted p-value = max of all previous adjusted p-values, to ensure monotonicity
     return list(adj)
 
 
