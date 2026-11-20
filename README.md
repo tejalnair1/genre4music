@@ -56,7 +56,8 @@ Folk	0.32 → 0.13 (−0.19)	0.32 → 0.09 (−0.23)
        python src/sweep_icl.py --data-path data/fma_final --shots 0 1 2 4 8 --seeds 0 1 2 \
            --strategies balanced random --clip-seconds 5 --out-dir results/sweep_main
 
-3. Tables, bias calibration, confidence intervals, shots-needed, plots:
+3. Tables, bias calibration, confidence intervals, shots-needed, plots, and paired per-genre changes
+   (`paired_deltas.csv`: recall at k minus recall at `--base-k`, default 0, with bootstrap CI and Holm-corrected p):
 
        python src/analyze_sweep.py --in results/sweep_main
 

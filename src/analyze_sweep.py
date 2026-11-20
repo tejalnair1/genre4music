@@ -7,6 +7,8 @@ For every strategy and shot count k it reports, both RAW and CALIBRATED:
   - per-genre recall (the quantity behind the per-genre curves)
   - how often each genre is predicted (to show label bias)
   - "shots needed": smallest k at which a genre reaches 90% of its best recall in the sweep
+  - paired deltas (paired_deltas.csv): recall(k) - recall(base k) per genre and overall, with a paired bootstrap
+    95% CI and p-value over eval clips (Holm-corrected across genres)
 
 CALIBRATED = subtract each genre's mean log-probability over the eval set (per strategy/seed/k)
 before taking the argmax.
@@ -55,7 +57,66 @@ def bootstrap_ci(C, n_boot=2000, seed=0):
     return float(np.percentile(means, 2.5)), float(np.percentile(means, 97.5))
 
 
-def analyze(in_dir, out_dir=None, n_boot=2000):
+def holm(ps):
+    """Holm-Bonferroni adjusted p-values, same order as input."""
+    order = np.argsort(ps)
+    m = len(ps)
+    adj = np.empty(m)
+    run = 0.0
+    for rank, i in enumerate(order):
+        run = max(run, min(1.0, (m - rank) * ps[i]))
+        adj[i] = run
+    return list(adj)
+
+
+def paired_deltas(cell, names, base_k=0, n_boot=2000, seed=0):
+    """Paired bootstrap of recall(k) - recall(base_k), per genre and overall ("ALL").
+
+    cell: {(strategy, calibrated, k): {seed: dict(correct=0/1 array over clips, labels=array)}}.
+    Per clip, correctness is averaged over seeds, then the k and base_k values are differenced on the SAME
+    clips. Clips are resampled within each genre (stratified), using the same resample for every k, and
+    "ALL" is the genre-size-weighted mean. p = two-sided bootstrap p-value of delta = 0; p_holm corrects
+    across the genres within each (strategy, calibrated, k). Resolution is limited by n_boot.
+    """
+    rng = np.random.default_rng(seed)
+    rows = []
+    for strategy, cal in sorted({(s, c) for (s, c, _) in cell}):
+        ks = sorted(k for (s, c, k) in cell if (s, c) == (strategy, cal))
+        if base_k not in ks or len(ks) < 2:
+            continue
+        base = cell[(strategy, cal, base_k)]
+        labels = next(iter(base.values()))["labels"]
+        n = len(labels)
+        A0 = np.mean([v["correct"] for v in base.values()], axis=0)
+        groups = {g: np.flatnonzero(labels == g) for g in names}
+        groups = {g: ix for g, ix in groups.items() if len(ix)}
+        boot = {g: rng.integers(0, len(ix), size=(n_boot, len(ix))) for g, ix in groups.items()}
+        for k in ks:
+            if k == base_k:
+                continue
+            Ak = np.mean([v["correct"] for v in cell[(strategy, cal, k)].values()], axis=0)
+            d = Ak - A0
+            per, bs_all = [], np.zeros(n_boot)
+            for g, ix in groups.items():
+                bs = d[ix][boot[g]].mean(axis=1)
+                bs_all += len(ix) / n * bs
+                per.append((g, ix, bs))
+            entries = [(g, ix, bs) for g, ix, bs in per] + [("ALL", np.arange(n), bs_all)]
+            out = []
+            for g, ix, bs in entries:
+                p = min(1.0, 2 * (min((bs <= 0).sum(), (bs >= 0).sum()) + 1) / (n_boot + 1))
+                out.append(dict(strategy=strategy, calibrated=int(cal), k=k, base_k=base_k, genre=g, n_true=len(ix),
+                                recall_base=float(A0[ix].mean()), recall_k=float(Ak[ix].mean()),
+                                delta=float(d[ix].mean()), ci_lo=float(np.percentile(bs, 2.5)),
+                                ci_hi=float(np.percentile(bs, 97.5)), p=p, p_holm=p))
+            genre_rows = [r for r in out if r["genre"] != "ALL"]
+            for r, ph in zip(genre_rows, holm([r["p"] for r in genre_rows])):
+                r["p_holm"] = ph
+            rows.extend(out)
+    return rows
+
+
+def analyze(in_dir, out_dir=None, n_boot=2000, base_k=0):
     in_dir = Path(in_dir)
     out_dir = Path(out_dir) if out_dir else in_dir / "analysis"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -119,15 +180,27 @@ def analyze(in_dir, out_dir=None, n_boot=2000):
     write("per_genre.csv", per_genre)
     write("prediction_distribution.csv", pred_dist)
     write("shots_needed.csv", needed)
+    paired = paired_deltas(cell, names, base_k=base_k, n_boot=n_boot)
+    if paired:
+        write("paired_deltas.csv", paired)
 
     print(f"{len(kept)} complete runs, {full} eval clips each, genres: {names}\n")
     print(f"{'strategy':9} {'cal':3} {'k':>3}  {'acc (mean±std)':16} {'95% CI':14} {'macroF1':8}")
     for r in summary:
         print(f"{r['strategy']:9} {'yes' if r['calibrated'] else 'no':3} {r['k']:>3}  "
               f"{r['acc_mean']:.3f} ± {r['acc_std']:.3f}   [{r['acc_ci_lo']:.3f},{r['acc_ci_hi']:.3f}]  {r['f1_mean']:.3f}")
+    if paired:
+        kmax = max(r["k"] for r in paired)
+        print(f"\nPaired change in recall, k={kmax} vs k={base_k}, CALIBRATED (95% CI over eval clips; "
+              f"p_holm corrects across genres):")
+        print(f"{'strategy':9} {'genre':14} {'k=' + str(base_k):>6} {'k=' + str(kmax):>6} {'delta':>7}  {'95% CI':16} {'p':>6} {'p_holm':>7}")
+        for r in paired:
+            if r["calibrated"] and r["k"] == kmax:
+                print(f"{r['strategy']:9} {r['genre']:14} {r['recall_base']:6.3f} {r['recall_k']:6.3f} {r['delta']:+7.3f}  "
+                      f"[{r['ci_lo']:+.3f},{r['ci_hi']:+.3f}] {r['p']:6.3f} {r['p_holm']:7.3f}")
     print(f"\nchance = {1 / len(names):.3f}. Wrote CSVs to {out_dir}")
     make_plots(summary, per_genre, out_dir, names)
-    return summary, per_genre, pred_dist, needed
+    return summary, per_genre, pred_dist, needed, paired
 
 
 def make_plots(summary, per_genre, out_dir, names):
@@ -194,5 +267,6 @@ if __name__ == "__main__":
     p.add_argument("--in", dest="in_dir", required=True, help="sweep output folder")
     p.add_argument("--out", default=None, help="default: <in>/analysis")
     p.add_argument("--n-boot", type=int, default=2000)
+    p.add_argument("--base-k", type=int, default=0, help="baseline shot count for paired deltas")
     a = p.parse_args()
-    analyze(a.in_dir, a.out, a.n_boot)
+    analyze(a.in_dir, a.out, a.n_boot, a.base_k)

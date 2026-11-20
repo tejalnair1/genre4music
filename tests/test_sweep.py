@@ -79,8 +79,41 @@ class TestSweep(unittest.TestCase):
                 check_meta(Path(d), {**base, "clip_seconds": 10.0})
             check_meta(Path(d), {**base, "clip_seconds": 10.0}, force=True)
 
+import numpy as np
+class TestPaired(unittest.TestCase):
+    def cell(self, correct_k, n=200):
+        labels = np.array([NAMES[i % 8] for i in range(n)])
+        mk = lambda c: {0: dict(correct=np.asarray(c, float), labels=labels)}
+        return {("s", True, 0): mk(correct_k[0]), ("s", True, 4): mk(correct_k[1])}
 
-@unittest.skipUnless(HAVE_NUMPY, "numpy needed")
+    def test_no_change_is_not_significant(self):
+        from analyze_sweep import paired_deltas
+        c = (np.arange(200) % 3 == 0).astype(float)
+        rows = paired_deltas(self.cell([c, c]), NAMES, n_boot=500)
+        self.assertEqual(len(rows), 9)
+        for r in rows:
+            self.assertEqual(r["delta"], 0.0)
+            self.assertEqual(r["p"], 1.0)
+
+    def test_effect_in_one_genre_only(self):
+        from analyze_sweep import paired_deltas
+        labels = np.array([NAMES[i % 8] for i in range(200)])
+        base = np.zeros(200)
+        k4 = (labels == "Folk").astype(float)  # Folk goes 0 -> 1, nothing else changes
+        rows = {r["genre"]: r for r in paired_deltas(self.cell([base, k4]), NAMES, n_boot=500)}
+        self.assertEqual(rows["Folk"]["delta"], 1.0)
+        self.assertLess(rows["Folk"]["p_holm"], 0.05)
+        self.assertAlmostEqual(rows["ALL"]["delta"], 1 / 8)
+        for g in NAMES:
+            if g != "Folk":
+                self.assertEqual(rows[g]["delta"], 0.0)
+                self.assertEqual(rows[g]["p_holm"], 1.0)
+
+    def test_holm(self):
+        from analyze_sweep import holm
+        self.assertEqual(holm([0.01, 0.04, 0.03]), [0.03, 0.06, 0.06])
+
+
 class TestAnalyze(unittest.TestCase):
     def test_analysis_end_to_end(self):
         import csv
@@ -105,8 +138,16 @@ class TestAnalyze(unittest.TestCase):
                      if r["strategy"] == "balanced" and r["calibrated"] == "0" and r["k"] == "0" and r["genre"] == "Instrumental"]
             self.assertGreater(share[0], 0.3)  # the bias is visible in the raw prediction distribution
             self.assertEqual(len(rd("shots_needed.csv")), 2 * 2 * 8)
+            pd_rows = rd("paired_deltas.csv")
+            self.assertEqual(len(pd_rows), 2 * 2 * 2 * 9)  # strategies x raw/cal x (k=2,8) x (8 genres + all)
+            allk8 = [r for r in pd_rows if r["genre"] == "ALL" and r["k"] == "8" and r["calibrated"] == "1"]
+            self.assertEqual(len(allk8), 2)
+            for r in allk8:  # the fake model gets steadily better with k
+                self.assertGreater(float(r["delta"]), 0)
+                self.assertGreater(float(r["ci_lo"]), 0)
+                self.assertLess(float(r["p"]), 0.05)
             try:
-                import matplotlib  # noqa: F401
+                import matplotlib
                 self.assertTrue((out / "accuracy_vs_shots.png").exists())
                 self.assertTrue((out / "per_genre_recall.png").exists())
             except ImportError:
