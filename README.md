@@ -68,3 +68,21 @@ Folk	0.32 → 0.13 (−0.19)	0.32 → 0.09 (−0.23)
 
        python src/analyze_sweep.py --in results/sweep_main
 
+
+## Robustness runs
+Same demonstration pool (same seed), larger eval set. The 100-per-genre eval set contains the original 25 per genre.
+Check free disk (`df -h`) before starting; the Qwen2-Audio full-precision weights are about 17 GB.
+
+A. Official full-precision weights (is the flat curve an artifact of the 4-bit model?):
+
+       python src/sweep_icl.py --data-path data/fma_final --model-id Qwen/Qwen2-Audio-7B-Instruct \
+           --shots 0 8 32 --seeds 0 1 2 --strategies balanced --clip-seconds 5 --out-dir results/sweep_fp16
+       python src/analyze_sweep.py --in results/sweep_fp16
+
+B. Larger eval set, 4-bit model (are the per-genre effects real?):
+
+       python src/make_subset.py --out data/fma_big --per-genre-eval 100
+       python src/sweep_icl.py --data-path data/fma_big \
+           --model-id Sergei6000/Qwen2-Audio-7B-Instruct-Int4 --processor-id Qwen/Qwen2-Audio-7B-Instruct \
+           --shots 0 8 32 --seeds 0 1 --strategies balanced --clip-seconds 5 --out-dir results/sweep_big
+       python src/analyze_sweep.py --in results/sweep_big
