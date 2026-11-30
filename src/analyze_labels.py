@@ -1,4 +1,4 @@
-"""What do the demo labels contribute? Compare label-control runs with the normal (true-label) runs.
+"""Compare control runs (label modes, crop positions) with the baseline run (true labels, center crops).
 
   python src/analyze_labels.py --in results/sweep_big results/sweep_labels --out results/sweep_labels/analysis
 
@@ -62,7 +62,12 @@ def main(a):
             acc, lo, hi = boot(v)
             t = corr.get((base, cal, k))
             d_true = boot(v - t) if t is not None and strategy != base else None
-            d_zero = boot(v - zero) if zero is not None and k > 0 else None
+            z = corr.get((strategy, cal, 0))  # a condition's own k=0 run (abstract; a query crop) ...
+            if z is None and "@d-" in strategy:  # ... or the k=0 run with the same query crop (demos are irrelevant at k=0)
+                z = corr.get((strategy.split("@")[0] + "@d-center_q-" + strategy.split("_q-")[1], cal, 0))
+            if z is None:
+                z = zero
+            d_zero = boot(v - z) if z is not None and k > 0 else None
             f = follow.get((strategy, cal, k))
             fmt = lambda d: f"{d[0]:+.3f} [{d[1]:+.3f},{d[2]:+.3f}]" if d else ""
             print(f"{strategy:22} {k:>3} {len(n_seeds[(strategy, k)]):>5}  {acc:.3f} [{lo:.3f},{hi:.3f}]   "
@@ -108,7 +113,7 @@ def plot(rows, base, out):
             ax.axhline(zero[0]["acc"], color="black", ls=":", lw=1, label="true labels, k=0")
         ax.axhline(0.125, color="#C96A10", ls="--", lw=1, label="chance")
         ax.set_xticks(range(len(conds)))
-        ax.set_xticklabels([c.replace("balanced+", "").replace("balanced", "true") for c in conds], rotation=30, ha="right", fontsize=8)
+        ax.set_xticklabels([c.replace("balanced+", "").replace("balanced@", "").replace("balanced", "baseline") for c in conds], rotation=30, ha="right", fontsize=8)
         ax.set_title(f"k = {k}", fontsize=10)
     axes[0][0].set_ylabel("calibrated accuracy")
     axes[0][0].legend(fontsize=7)

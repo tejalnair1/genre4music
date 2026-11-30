@@ -104,3 +104,23 @@ Use the same model flags as run B or the settings guard aborts. Stage 1, 2 demos
 Re-running with `--shots 0 8 16 32` later only adds the missing cells. In the table, "vs true" is the paired accuracy
 change against the true-label run at the same k, and "follows" (shift mode) is how often the model answers the
 genre the wrong demos teach.
+
+
+## Crop positions (does it matter which part of the track is used?)
+The stored subsets keep only a 10 s center crop of each 30 s track, so start/end of the track needs a rebuild with the
+full clips (about 2 GB for the 799-clip eval set and the pool, vs about 0.7 GB; check `df -h`). Same seed, so the same clips are drawn:
+
+       python src/make_subset.py --out data/fma_big30 --per-genre-eval 100 --seconds 30
+
+`--crops DEMO:QUERY` sets where the 5 s crop sits (start, center, end, or a number 0-1) for the demos and for the query.
+`center:center` on this data is the run-B setup (its k=0 log-probs should nearly match `results/sweep_big`, up to a sample of rounding).
+Stage 1: the query alone, and matched crops (about 8,000 queries). Stage 2 adds the mismatches.
+
+       python src/sweep_icl.py --data-path data/fma_big30 \
+           --model-id Sergei6000/Qwen2-Audio-7B-Instruct-Int4 --processor-id Qwen/Qwen2-Audio-7B-Instruct \
+           --shots 0 16 --seeds 0 1 --strategies balanced --crops center:center center:start center:end start:start end:end \
+           --clip-seconds 5 --out-dir results/sweep_crops
+       python src/analyze_labels.py --in results/sweep_crops --out results/sweep_crops/analysis
+       # stage 2: --crops start:end end:start
+
+The baseline is `center:center` run on the 30 s data (it is in the same folder), so every comparison uses identical clips.

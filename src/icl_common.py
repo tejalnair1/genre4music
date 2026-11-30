@@ -198,8 +198,18 @@ def build_conversation(
 
 
 # audio
-def to_array(audio: Any, target_sr: int, seconds: float | None):
-    """Decode an HF audio cell to a mono float32 array at target_sr, center-cropped.
+def crop_position(pos) -> float:
+    """"start" -> 0, "center" -> 0.5, "end" -> 1 (or a number in [0, 1]): where the crop sits in the clip."""
+    named = {"start": 0.0, "center": 0.5, "end": 1.0}
+    v = named[pos] if pos in named else float(pos)
+    if not 0 <= v <= 1:
+        raise ValueError(f"crop position must be start, center, end or a number in [0, 1]: {pos!r}")
+    return v
+
+
+def to_array(audio: Any, target_sr: int, seconds: float | None, where: float = 0.5):
+    """Decode an HF audio cell to a mono float32 array at target_sr, cropped to `seconds`
+    (where = 0 start of the clip, 0.5 center, 1 end).
     """
     import numpy as np
 
@@ -225,7 +235,7 @@ def to_array(audio: Any, target_sr: int, seconds: float | None):
     if seconds is not None:
         n = int(seconds * target_sr)
         if len(arr) > n:
-            start = (len(arr) - n) // 2
+            start = int((len(arr) - n) * where)
             arr = arr[start:start + n]
     return arr
 
