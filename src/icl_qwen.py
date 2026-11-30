@@ -28,7 +28,12 @@ class QwenAudioICL:
         self.model = Qwen2AudioForConditionalGeneration.from_pretrained(model_id, **kwargs).eval()
         self.sr = self.processor.feature_extractor.sampling_rate  # 16 kHz
 
+        self.set_labels(labels)
+
+    def set_labels(self, labels: list[str]):
+        """Choose which label strings score() reads (e.g. letters instead of genre names)."""
         tok = self.processor.tokenizer
+        self.labels = labels
         self.first_ids = [tok.encode(l, add_special_tokens=False)[0] for l in labels]
         if len(set(self.first_ids)) != len(labels):
             clash = {l: tok.convert_ids_to_tokens(i) for l, i in zip(labels, self.first_ids)}
