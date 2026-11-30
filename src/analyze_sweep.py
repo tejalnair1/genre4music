@@ -7,6 +7,7 @@ For every strategy and shot count k it reports, both RAW and CALIBRATED:
   - per-genre recall (the quantity behind the per-genre curves)
   - how often each genre is predicted (to show label bias)
   - "shots needed": smallest k at which a genre reaches 90% of its best recall in the sweep
+  - confusion matrices (confusion.csv, confusion.png): share of each true genre predicted as each genre
   - paired deltas (paired_deltas.csv): recall(k) - recall(base k) per genre and overall, with a paired bootstrap
     95% CI and p-value over eval clips (Holm-corrected across genres)
 
@@ -122,6 +123,21 @@ def paired_deltas(cell, names, base_k=0, n_boot=2000, seed=0):
     return rows
 
 
+def confusion_matrices(cell, names):
+    """{(strategy, calibrated, k): matrix M} with M[true, pred] = share of true-genre clips predicted as pred,
+    averaged over seeds."""
+    out = {}
+    for key, seeds in cell.items():
+        M = np.zeros((len(names), len(names)))
+        for s in seeds.values():
+            for i, t in enumerate(names):
+                m = s["labels"] == t
+                if m.any():
+                    M[i] += [(s["preds"][m] == p).mean() for p in names]
+        out[key] = M / len(seeds)
+    return out
+
+
 def analyze(in_dir, out_dir=None, n_boot=2000, base_k=0):
     in_dir = Path(in_dir)
     out_dir = Path(out_dir) if out_dir else in_dir / "analysis"
@@ -186,6 +202,10 @@ def analyze(in_dir, out_dir=None, n_boot=2000, base_k=0):
     write("per_genre.csv", per_genre)
     write("prediction_distribution.csv", pred_dist)
     write("shots_needed.csv", needed)
+    conf = confusion_matrices(cell, names)
+    write("confusion.csv", [dict(strategy=s, calibrated=int(c), k=k, true=t, pred=p, share=M[i, j])
+                            for (s, c, k), M in sorted(conf.items())
+                            for i, t in enumerate(names) for j, p in enumerate(names)])
     paired = paired_deltas(cell, names, base_k=base_k, n_boot=n_boot)
     if paired:
         write("paired_deltas.csv", paired)
@@ -204,9 +224,56 @@ def analyze(in_dir, out_dir=None, n_boot=2000, base_k=0):
             if r["calibrated"] and r["k"] == kmax:
                 print(f"{r['strategy']:9} {r['genre']:14} {r['recall_base']:6.3f} {r['recall_k']:6.3f} {r['delta']:+7.3f}  "
                       f"[{r['ci_lo']:+.3f},{r['ci_hi']:+.3f}] {r['p']:6.3f} {r['p_holm']:7.3f}")
+    for strategy in sorted({s for (s, c, _) in conf if c}):  # where does the genre that lost the most recall go?
+        ks = sorted(k for (s, c, k) in conf if s == strategy and c)
+        if base_k in ks and len(ks) > 1:
+            k1 = ks[-1]
+            A, B = conf[(strategy, True, base_k)], conf[(strategy, True, k1)]
+            g = int(np.argmin(np.diag(B) - np.diag(A)))
+            top = lambda M: ", ".join(f"{names[j]} {M[g, j]:.2f}" for j in np.argsort(-M[g])[:3])
+            print(f"\n{strategy}, calibrated: {names[g]} lost the most recall. Top predictions for true {names[g]} clips:"
+                  f"\n  k={base_k}: {top(A)}\n  k={k1}: {top(B)}")
     print(f"\nchance = {1 / len(names):.3f}. Wrote CSVs to {out_dir}")
     make_plots(summary, per_genre, out_dir, names)
+    make_confusion_plot(conf, base_k, out_dir, names)
     return summary, per_genre, pred_dist, needed, paired
+
+
+def make_confusion_plot(conf, base_k, out_dir, names):
+    try:
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+    except ImportError:
+        return
+    strategy = "balanced" if any(s == "balanced" for (s, _, _) in conf) else sorted({s for (s, _, _) in conf})[0]
+    ks = sorted(k for (s, c, k) in conf if s == strategy and c)
+    if base_k not in ks or len(ks) < 2:
+        return
+    k1 = ks[-1]
+    A, B = conf[(strategy, True, base_k)], conf[(strategy, True, k1)]
+    panels = [(A, f"k = {base_k}", "Blues", 0, 1), (B, f"k = {k1}", "Blues", 0, 1),
+              (B - A, f"change (k = {k1}) - (k = {base_k})", "RdBu", -0.5, 0.5)]
+    fig, axes = plt.subplots(1, 3, figsize=(17, 5.6))
+    for ax, (M, title, cmap, lo, hi) in zip(axes, panels):
+        im = ax.imshow(M, cmap=cmap, vmin=lo, vmax=hi)
+        ax.set_xticks(range(len(names)))
+        ax.set_yticks(range(len(names)))
+        ax.set_xticklabels(names, rotation=45, ha="right", fontsize=8)
+        ax.set_yticklabels(names, fontsize=8)
+        ax.set_xlabel("predicted genre")
+        ax.set_title(title, fontsize=10)
+        for i in range(len(names)):
+            for j in range(len(names)):
+                ax.text(j, i, f"{100 * M[i, j]:+.0f}" if lo < 0 else f"{100 * M[i, j]:.0f}", ha="center", va="center",
+                        fontsize=7, color="white" if abs(M[i, j]) > (0.35 if lo < 0 else 0.55) else "black")
+        fig.colorbar(im, ax=ax, fraction=0.046)
+    axes[0].set_ylabel("true genre")
+    fig.suptitle(f"Calibrated, {strategy} sampling: % of each true genre's clips predicted as each genre", fontsize=10)
+    fig.tight_layout()
+    fig.savefig(Path(out_dir) / "confusion.png", dpi=200)
+    plt.close(fig)
+    print("Wrote confusion.png")
 
 
 def make_plots(summary, per_genre, out_dir, names):
