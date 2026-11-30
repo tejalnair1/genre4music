@@ -86,3 +86,21 @@ B. Larger eval set, 4-bit model (are the per-genre effects real?):
            --model-id Sergei6000/Qwen2-Audio-7B-Instruct-Int4 --processor-id Qwen/Qwen2-Audio-7B-Instruct \
            --shots 0 8 32 --seeds 0 1 --strategies balanced --clip-seconds 5 --out-dir results/sweep_big
        python src/analyze_sweep.py --in results/sweep_big
+
+
+## Label controls (do the demo labels matter?)
+Same eval clips, demos and seeds as run B (`results/sweep_big`), but the demo labels are changed (the audio never is).
+`--label-modes`: `flip0.5` (half of the demos get a random wrong genre), `wrong` (all demos wrong, random), `shift`
+(all demos wrong, consistently: every Rock demo is called, say, Folk), `abstract` (genre names replaced by letters A-H).
+k=0 is skipped for the mislabel modes (it equals the true-label k=0 run); abstract keeps it as the "no mapping known" floor.
+Use the same model flags as run B or the settings guard aborts. Stage 1, 2 demos per genre (about 8,000 queries):
+
+       python src/sweep_icl.py --data-path data/fma_big \
+           --model-id Sergei6000/Qwen2-Audio-7B-Instruct-Int4 --processor-id Qwen/Qwen2-Audio-7B-Instruct \
+           --shots 0 16 --seeds 0 1 --strategies balanced --label-modes flip0.5 wrong shift abstract \
+           --clip-seconds 5 --out-dir results/sweep_labels
+       python src/analyze_labels.py --in results/sweep_big results/sweep_labels --out results/sweep_labels/analysis
+
+Re-running with `--shots 0 8 16 32` later only adds the missing cells. In the table, "vs true" is the paired accuracy
+change against the true-label run at the same k, and "follows" (shift mode) is how often the model answers the
+genre the wrong demos teach.
