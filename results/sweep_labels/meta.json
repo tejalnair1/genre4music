@@ -1,0 +1,8 @@
+{
+  "clip_seconds": 5.0,
+  "data_path": "data/fma_big",
+  "load_4bit": false,
+  "max_eval": null,
+  "model_id": "Sergei6000/Qwen2-Audio-7B-Instruct-Int4",
+  "processor_id": "Qwen/Qwen2-Audio-7B-Instruct"
+}
