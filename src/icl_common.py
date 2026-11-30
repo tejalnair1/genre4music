@@ -9,6 +9,13 @@ INSTRUCTION = (
     "For the final clip, answer with only the genre name."
 )
 QUESTION = "What is the genre of this clip?"
+# Abstract-label idea: genre names are replaced by single letters, so the mapping can only come from the demos.
+INSTRUCTION_ABSTRACT = (
+    "You are a music clip classifier. The possible labels are: {labels}. "
+    "Each audio clip is followed by its correct label. "
+    "For the final clip, answer with only the label."
+)
+LETTERS = list("ABCDEFGH")
 
 
 # labels
@@ -115,9 +122,55 @@ def pick_demos(labels: Sequence[str], k: int, seed: int, strategy: str) -> list[
     return demos
 
 
+# label control (what do the demo labels contribute?)
+def shift_map(names: Sequence[str], seed: int) -> dict[str, str]:
+    """Fixed derangement of the genre names: genre g is always shown as shift_map[g] != g."""
+    rng = random.Random(f"{seed}-shift")
+    perm = list(names)
+    while True:
+        rng.shuffle(perm)
+        if all(a != b for a, b in zip(names, perm)):
+            return dict(zip(names, perm))
+
+
+def abstract_map(names: Sequence[str], seed: int) -> dict[str, str]:
+    """Genre -> letter, random one-to-one mapping."""
+    letters = LETTERS[:len(names)]
+    random.Random(f"{seed}-abstract").shuffle(letters)
+    return dict(zip(names, letters))
+
+
+def corrupt_labels(demo_labels: Sequence[str], names: Sequence[str], mode: str, seed: int, k: int) -> list[str]:
+    """Demo labels under a label mode (audio is never changed) are corrupted.
+
+      "true"       - correct labels
+      "flip<p>"    - a fraction p of the demos (chosen at random) get a different, random genre, e.g. flip0.5
+      "wrong"      - same as flip1.0: every demo is mislabeled
+      "shift"      - every demo is mislabeled, consistently: genre g is always called shift_map[g]
+    ("abstract" changes the label names, not the labels, so the sweep handles it separately.)
+    """
+    labels = list(demo_labels)
+    if mode == "true":
+        return labels
+    if mode == "shift":
+        m = shift_map(names, seed)
+        return [m[l] for l in labels]
+    if mode == "wrong":
+        mode = "flip1.0"
+    if mode.startswith("flip"):
+        frac = float(mode[4:])
+        if not 0 <= frac <= 1:
+            raise ValueError(f"flip fraction must be in [0, 1]: {mode!r}")
+        rng = random.Random(f"{seed}-{k}-{mode}")
+        for i in rng.sample(range(len(labels)), round(frac * len(labels))):
+            labels[i] = rng.choice([g for g in names if g != labels[i]])
+        return labels
+    raise ValueError(f"unknown label mode {mode!r} (true, flip<p>, wrong, shift, abstract)")
+
+
 #  prompt
 def build_conversation(
-    demo_labels: Sequence[str], label_names: Sequence[str]
+    demo_labels: Sequence[str], label_names: Sequence[str], instruction: str = INSTRUCTION
 ) -> list[dict]:
     """Chat-format few-shot conversation with audio placeholders.
 
@@ -131,14 +184,14 @@ def build_conversation(
     for lab in demo_labels:
         content = []
         if first: # instruction and genre list
-            content.append({"type": "text", "text": INSTRUCTION.format(labels=", ".join(label_names))})
+            content.append({"type": "text", "text": instruction.format(labels=", ".join(label_names))})
             first = False
         content += [audio, {"type": "text", "text": QUESTION}]
         conv.append({"role": "user", "content": content}) # each demo is user turn
         conv.append({"role": "assistant", "content": lab}) # and an assistant turn which has genre name
     q = []
     if first:  # zero-shot: instruction goes in the query turn
-        q.append({"type": "text", "text": INSTRUCTION.format(labels=", ".join(label_names))})
+        q.append({"type": "text", "text": instruction.format(labels=", ".join(label_names))})
     q += [audio, {"type": "text", "text": QUESTION}] # query 
     conv.append({"role": "user", "content": q})
     return conv
