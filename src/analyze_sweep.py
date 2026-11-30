@@ -292,7 +292,7 @@ def make_plots(summary, per_genre, out_dir, names):
     def xaxis(ax):
         ax.set_xscale("symlog", linthresh=1)
         ax.set_xticks(ks)
-        ax.set_xticklabels([str(k) for k in ks])
+        ax.set_xticklabels([str(k) for k in ks], fontsize=7)
         ax.set_xlabel("shots (k)")
 
     fig, ax = plt.subplots(figsize=(6, 4))
