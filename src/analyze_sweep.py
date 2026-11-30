@@ -216,14 +216,15 @@ def analyze(in_dir, out_dir=None, n_boot=2000, base_k=0):
         print(f"{r['strategy']:9} {'yes' if r['calibrated'] else 'no':3} {r['k']:>3}  "
               f"{r['acc_mean']:.3f} ± {r['acc_std']:.3f}   [{r['acc_ci_lo']:.3f},{r['acc_ci_hi']:.3f}]  {r['f1_mean']:.3f}")
     if paired:
-        kmax = max(r["k"] for r in paired)
-        print(f"\nPaired change in recall, k={kmax} vs k={base_k}, CALIBRATED (95% CI over eval clips; "
-              f"p_holm corrects across genres):")
-        print(f"{'strategy':9} {'genre':14} {'k=' + str(base_k):>6} {'k=' + str(kmax):>6} {'delta':>7}  {'95% CI':16} {'p':>6} {'p_holm':>7}")
-        for r in paired:
-            if r["calibrated"] and r["k"] == kmax:
-                print(f"{r['strategy']:9} {r['genre']:14} {r['recall_base']:6.3f} {r['recall_k']:6.3f} {r['delta']:+7.3f}  "
-                      f"[{r['ci_lo']:+.3f},{r['ci_hi']:+.3f}] {r['p']:6.3f} {r['p_holm']:7.3f}")
+        print(f"\nPaired change in recall vs k={base_k}, CALIBRATED, largest k of each strategy "
+              f"(95% CI over eval clips; p_holm corrects across genres):")
+        print(f"{'strategy':9} {'k':>3} {'genre':14} {'base':>6} {'at k':>6} {'delta':>7}  {'95% CI':16} {'p':>6} {'p_holm':>7}")
+        for strategy in sorted({r["strategy"] for r in paired}):
+            kmax = max(r["k"] for r in paired if r["strategy"] == strategy)
+            for r in paired:
+                if r["strategy"] == strategy and r["calibrated"] and r["k"] == kmax:
+                    print(f"{r['strategy']:9} {kmax:>3} {r['genre']:14} {r['recall_base']:6.3f} {r['recall_k']:6.3f} "
+                          f"{r['delta']:+7.3f}  [{r['ci_lo']:+.3f},{r['ci_hi']:+.3f}] {r['p']:6.3f} {r['p_holm']:7.3f}")
     for strategy in sorted({s for (s, c, _) in conf if c}):  # where does the genre that lost the most recall go?
         ks = sorted(k for (s, c, k) in conf if s == strategy and c)
         if base_k in ks and len(ks) > 1:

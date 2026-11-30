@@ -3,7 +3,6 @@
   python src/sweep_icl.py --data-path data/fma_final --shots 0 1 2 4 8 --seeds 0 1 2 \
       --strategies balanced random --clip-seconds 5 --out-dir results/sweep_main
 
-      got rid of 16 and 32 cause prompt length is too long for Qwen2-Audio-7B-Instruct (8k tokens max, ~25 audio tokens/s)
 
 Writes one JSONL file per (strategy, seed, k) into --out-dir, one line per eval clip
 (with all genre log-probs). 

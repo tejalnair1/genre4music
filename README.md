@@ -50,11 +50,18 @@ Folk	0.32 → 0.13 (−0.19)	0.32 → 0.09 (−0.23)
 
        python src/make_subset.py --out data/fma_final
 
-2. Run the sweep. Add 16 and 32 to `--shots` only if the prompt fits in memory.
+2. Run the sweep.
    Use `--model-id Sergei6000/Qwen2-Audio-7B-Instruct-Int4 --processor-id Qwen/Qwen2-Audio-7B-Instruct` for the community 4-bit model.
 
        python src/sweep_icl.py --data-path data/fma_final --shots 0 1 2 4 8 --seeds 0 1 2 \
            --strategies balanced random --clip-seconds 5 --out-dir results/sweep_main
+
+   Balanced sampling is round-robin over genres, so k = 8, 16, 32 means 1, 2, 4 demos per genre. To add the
+   16 and 32 shot runs to the same folder (same flags as the first sweep, or the settings guard aborts; finished runs are skipped):
+
+       python src/sweep_icl.py --data-path data/fma_final \
+           --model-id Sergei6000/Qwen2-Audio-7B-Instruct-Int4 --processor-id Qwen/Qwen2-Audio-7B-Instruct \
+           --shots 16 32 --seeds 0 1 2 --strategies balanced --clip-seconds 5 --out-dir results/sweep_main
 
 3. Tables, bias calibration, confidence intervals, shots-needed, plots, and paired per-genre changes
    (`paired_deltas.csv`: recall at k minus recall at `--base-k`, default 0, with bootstrap CI and Holm-corrected p):
