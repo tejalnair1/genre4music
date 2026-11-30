@@ -1,6 +1,6 @@
 strategy,calibrated,genre,best_recall,shots_needed
-balanced,0,Electronic,0.605,8
-balanced,0,Experimental,0.04,0
+balanced,0,Electronic,0.67,8
+balanced,0,Experimental,0.09,16
 balanced,0,Folk,0.43,0
 balanced,0,Hip-Hop,0.5151515151515151,0
 balanced,0,Instrumental,0.7,0
@@ -8,10 +8,10 @@ balanced,0,International,0.01,0
 balanced,0,Pop,0.595,8
 balanced,0,Rock,0.33,8
 balanced,1,Electronic,0.705,8
-balanced,1,Experimental,0.185,32
+balanced,1,Experimental,0.185,16
 balanced,1,Folk,0.24,0
-balanced,1,Hip-Hop,0.8131313131313131,0
+balanced,1,Hip-Hop,0.8181818181818182,0
 balanced,1,Instrumental,0.345,32
-balanced,1,International,0.525,8
+balanced,1,International,0.64,16
 balanced,1,Pop,0.43000000000000005,0
 balanced,1,Rock,0.88,8
